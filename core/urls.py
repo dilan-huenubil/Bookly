@@ -58,6 +58,7 @@ urlpatterns = [
     path('addresses/select-checkout/<int:address_id>/', select_checkout_address, name='select_checkout_address'),
     path('addresses/delete/<int:address_id>/', delete_address, name='delete_address'),
     path('confirmacion_pedido/', confirmacion_pedido, name='confirmacion_pedido'),
+    path('pedidos/<int:order_id>/boleta.pdf', views.descargar_boleta, name='descargar_boleta'),
     path('mis_pedidos/', mis_pedidos, name='mis_pedidos'),
     path('analiticas/', views.analiticas, name='analiticas'),
     path('mi-perfil/', views.mi_perfil, name='mi_perfil'),

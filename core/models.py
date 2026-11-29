@@ -87,6 +87,7 @@ class Order(models.Model):
     status = models.CharField("Estado", max_length=16, choices=STATUS_CHOICES, default='created')
     confirmation_reached = models.BooleanField("Llegó a confirmación", default=False)
     stock_updated = models.BooleanField("Stock actualizado", default=False)
+    confirmation_emails_sent = models.BooleanField("Correos de confirmación enviados", default=False)
     tracking_status = models.CharField("Estado de seguimiento", max_length=30, choices=TRACKING_CHOICES, default='solicitud_compra')
     estimated_delivery_date = models.DateField("Fecha estimada de entrega", blank=True, null=True)
     created_at = models.DateTimeField("Creado el", auto_now_add=True)

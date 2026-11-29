@@ -37,6 +37,8 @@ from .models import (
     Profile,
 )
 from .forms import BookAdminForm, OrderAdminForm
+from .emails import send_order_confirmation_emails, order_email_context, get_request_base_url
+from .receipts import build_receipt_pdf
 from django.core.paginator import Paginator
 
 # Create your views here.
@@ -648,7 +650,9 @@ def admin_order_edit(request, order_id):
         return redirect('admin_orders')
     form = OrderAdminForm(request.POST, instance=order)
     if form.is_valid():
-        form.save()
+        updated_order = form.save(commit=False)
+        updated_order._email_base_url = get_request_base_url(request)
+        updated_order.save()
         messages.success(request, 'Pedido actualizado correctamente.')
         return redirect('admin_orders')
     orders, query, pagination_page_numbers = admin_orders_page(request)
@@ -1243,6 +1247,9 @@ def flow_return(request):
 
     request.session['ultima_orden_id'] = order.id
 
+    # Boleta + estado inicial ("Solicitud de compra"); solo se envía una vez por pedido.
+    send_order_confirmation_emails(order.id, base_url=get_request_base_url(request))
+
     if not request.user.is_authenticated and order.user:
         login(request, order.user, backend='core.auth_backends.UsernameOrEmailBackend')
 
@@ -1297,6 +1304,9 @@ def flow_callback(request):
                 )
             except Exception:
                 pass
+
+        if order.status == 'paid':
+            send_order_confirmation_emails(order.id, base_url=get_request_base_url(request))
     except Order.DoesNotExist:
         pass
 
@@ -1447,6 +1457,16 @@ def confirmacion_pedido(request):
     }
     return render(request, 'core/confirmacion_pedido.html', context)
 
+
+@login_required
+def descargar_boleta(request, order_id):
+    """Descarga la boleta en PDF (la misma que se envía por correo)."""
+    order = get_object_or_404(Order.objects.select_related('user'), pk=order_id, user=request.user, status='paid')
+    pdf_bytes = build_receipt_pdf(order_email_context(order))
+    response = HttpResponse(pdf_bytes, content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="boleta-{order.commerce_order}.pdf"'
+    return response
+
 def search(request):
     query = request.GET.get('q', '').strip()
     selected_category = request.GET.get('category', '').strip()
@@ -1471,6 +1491,7 @@ def search(request):
     return render(request, 'core/search.html', context)
 
 
+@login_required
 def mis_pedidos(request):
     cancel_expired_orders(request.user)
     # 1. Obtener la lista completa

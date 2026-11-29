@@ -1,4 +1,5 @@
 from django.contrib import admin
+from .emails import get_request_base_url
 from .models import Book, Order, OrderItem, Address, Profile
 
 class OrderItemInline(admin.TabularInline):
@@ -21,6 +22,10 @@ class OrderAdmin(admin.ModelAdmin):
 	list_display = ("commerce_order", "user", "amount", "status", "created_at")
 	search_fields = ("commerce_order", "user__username", "email")
 	inlines = [OrderItemInline]
+
+	def save_model(self, request, obj, form, change):
+		obj._email_base_url = get_request_base_url(request)
+		super().save_model(request, obj, form, change)
 
 
 @admin.register(OrderItem)

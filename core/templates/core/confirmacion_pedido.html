@@ -118,7 +118,7 @@
 
         <!-- Buttons -->
         <div class="btn-row">
-            <a href="#" class="btn-confirm btn-confirm--secondary" onclick="window.print(); return false;">
+            <a href="{% if order and order.status == 'paid' %}{% url 'descargar_boleta' order.id %}{% else %}#{% endif %}" class="btn-confirm btn-confirm--secondary"{% if not order or order.status != 'paid' %} onclick="window.print(); return false;"{% endif %}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                     <polyline points="7 10 12 15 17 10"></polyline>

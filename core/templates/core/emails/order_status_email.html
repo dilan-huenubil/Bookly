@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estado de tu pedido | Bookly</title>
+</head>
+<body style="margin:0; padding:0; background-color:#f5f1eb; color:#2f2a26; font-family:Arial, Helvetica, sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f5f1eb; padding:32px 16px;">
+        <tr>
+            <td align="center">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px; background-color:#ffffff; border:1px solid #e6ded4; border-radius:12px; overflow:hidden;">
+                    <tr>
+                        <td align="center" style="background-color:#3d2c24; padding:28px 24px;">
+                            <img src="https://pub-c32c670bdcb64116b1c51462d05ef57a.r2.dev/logo.png" alt="Bookly" width="150" style="display:block; width:150px; max-width:100%; height:auto; border:0;">
+                            <div style="color:#ffffff; font-size:13px; margin-top:8px;">Tu próxima historia comienza aquí</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:36px 42px 16px;">
+                            <div style="margin-bottom:16px; color:#b5663c; font-size:14px; font-weight:700; letter-spacing:1px;">ACTUALIZACIÓN DE PEDIDO</div>
+                            <h1 style="margin:0 0 16px; color:#3d2c24; font-size:24px; line-height:1.25;">Tu pedido está en: {{ tracking_label }}</h1>
+                            <p style="margin:0 0 8px; font-size:15px; line-height:1.6;">Hola {{ buyer_name }},</p>
+                            <p style="margin:0 0 24px; color:#5c554f; font-size:15px; line-height:1.6;">{{ tracking_message }}</p>
+
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:24px;">
+                                {% for step in steps %}
+                                <tr>
+                                    <td width="34" valign="middle" style="padding:6px 0;">
+                                        <div style="width:22px; height:22px; line-height:22px; border-radius:11px; text-align:center; font-size:12px; font-weight:700; color:#ffffff; background-color:{% if step.current %}#b5663c{% elif step.done %}#3d8b63{% else %}#d9d0c6{% endif %};">{% if step.done and not step.current %}&#10003;{% else %}{{ forloop.counter }}{% endif %}</div>
+                                    </td>
+                                    <td valign="middle" style="padding:6px 0; font-size:14px; {% if step.current %}font-weight:700; color:#3d2c24;{% elif step.done %}color:#3d8b63;{% else %}color:#a39a91;{% endif %}">
+                                        {{ step.label }}{% if step.current %} &larr; estado actual{% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </table>
+
+                            <div style="background-color:#f8f3ed; border-left:4px solid #b5663c; padding:16px 18px; color:#5c554f; font-size:14px; line-height:1.7; margin-bottom:22px;">
+                                <strong style="color:#3d2c24;">Orden:</strong> {{ order.commerce_order }}<br>
+                                <strong style="color:#3d2c24;">Fecha estimada de entrega:</strong> {{ estimated_delivery_display }}<br>
+                                <strong style="color:#3d2c24;">Total pedido:</strong> ${{ amount }} {{ order.currency }}
+                            </div>
+
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="font-size:13px; border-collapse:collapse; margin-bottom:10px;">
+                                <tr style="background-color:#f8f3ed;">
+                                    <th align="left" style="padding:9px 8px; color:#3d2c24;">SKU</th>
+                                    <th align="left" style="padding:9px 8px; color:#3d2c24;">Libro</th>
+                                    <th align="right" style="padding:9px 8px; color:#3d2c24;">Cant.</th>
+                                    <th align="right" style="padding:9px 8px; color:#3d2c24;">Valor</th>
+                                    <th align="right" style="padding:9px 8px; color:#3d2c24;">Subtotal</th>
+                                </tr>
+                                {% for item in items %}
+                                <tr>
+                                    <td style="padding:9px 8px; border-bottom:1px solid #eee7df; color:#766e67;">{{ item.sku }}</td>
+                                    <td style="padding:9px 8px; border-bottom:1px solid #eee7df; color:#2f2a26;">{{ item.title }}</td>
+                                    <td align="right" style="padding:9px 8px; border-bottom:1px solid #eee7df;">{{ item.quantity }}</td>
+                                    <td align="right" style="padding:9px 8px; border-bottom:1px solid #eee7df;">${{ item.unit_price }}</td>
+                                    <td align="right" style="padding:9px 8px; border-bottom:1px solid #eee7df; font-weight:700;">${{ item.line_total }}</td>
+                                </tr>
+                                {% endfor %}
+                                <tr>
+                                    <td colspan="4" align="right" style="padding:11px 8px; font-weight:700; color:#3d2c24;">Total</td>
+                                    <td align="right" style="padding:11px 8px; font-weight:700; font-size:15px; color:#b5663c;">${{ amount }}</td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td align="center" style="padding:12px 42px 32px;">
+                            <a href="{{ mis_pedidos_url }}" style="display:inline-block; background-color:#b5663c; color:#ffffff; text-decoration:none; padding:12px 26px; border-radius:8px; font-size:14px; font-weight:700;">Seguir mi pedido</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="background-color:#faf8f5; padding:20px 42px; text-align:center;">
+                            <p style="margin:0; color:#766e67; font-size:13px; line-height:1.5;">Saludos,<br><strong style="color:#3d2c24;">El equipo de Bookly</strong></p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>

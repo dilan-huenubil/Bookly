@@ -593,3 +593,152 @@ class HomeRecommendationTests(TestCase):
 
 
 # Create your tests here.
+
+
+class OrderEmailNotificationTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='correo',
+            email='correo@example.com',
+            password='ValidPassword1!',
+        )
+        self.book = Book.objects.create(
+            title='Libro Correo',
+            author='Autor',
+            sku='MAIL-BOOK-001',
+            price=10000,
+            stock=5,
+        )
+        self.order = Order.objects.create(
+            user=self.user,
+            commerce_order='ORD-MAIL-001',
+            flow_token='flow-token-mail',
+            amount=13990,
+            email=self.user.email,
+        )
+        OrderItem.objects.create(order=self.order, book=self.book, quantity=1, price_at_purchase=10000)
+
+    @patch('core.views.requests.get')
+    def test_flow_return_sends_receipt_and_status_once(self, mock_get):
+        from django.core import mail
+
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.return_value = {'status': 2, 'flowOrder': 'FLOW-MAIL-001'}
+
+        self.client.get('/flow/return/?token=flow-token-mail')
+        self.assertEqual(len(mail.outbox), 2)
+        receipt, status = mail.outbox
+        self.assertIn('boleta', receipt.subject.lower())
+        self.assertEqual(receipt.to, ['correo@example.com'])
+        filename, content, mimetype = receipt.attachments[0]
+        self.assertEqual(filename, 'boleta-ORD-MAIL-001.pdf')
+        self.assertEqual(mimetype, 'application/pdf')
+        self.assertTrue(content.startswith(b'%PDF'))
+        self.assertIn('boleta', receipt.tags)
+        self.assertIn('estado-pedido', status.tags)
+        self.assertIn('Libro Correo', receipt.body)
+        self.assertIn('Solicitud de compra', status.subject)
+
+        # Un segundo retorno/callback no debe duplicar correos.
+        self.client.get('/flow/return/?token=flow-token-mail')
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_tracking_status_change_sends_email(self):
+        from django.core import mail
+
+        self.order.status = 'paid'
+        self.order.save()
+        self.assertEqual(len(mail.outbox), 0)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.order.tracking_status = 'en_camino'
+            self.order.save()
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('En Camino', mail.outbox[0].subject)
+
+    def test_unpaid_order_status_change_does_not_send_email(self):
+        from django.core import mail
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.order.tracking_status = 'preparando'
+            self.order.save()
+
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_download_receipt_pdf_only_for_owner(self):
+        self.order.status = 'paid'
+        self.order.save()
+        url = f'/pedidos/{self.order.id}/boleta.pdf'
+
+        self.client.force_login(self.user)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertTrue(response.content.startswith(b'%PDF'))
+
+        other = User.objects.create_user(username='otro', email='otro@example.com', password='ValidPassword1!')
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_mis_pedidos_redirects_anonymous_user_to_login(self):
+        response = self.client.get('/mis_pedidos/')
+        self.assertRedirects(response, '/login/?next=/mis_pedidos/', fetch_redirect_response=False)
+
+    @patch('core.views.requests.get')
+    def test_flow_return_uses_request_host_in_email_links(self, mock_get):
+        from django.core import mail
+
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.return_value = {'status': 2, 'flowOrder': 'FLOW-HOST-001'}
+
+        self.client.get('/flow/return/?token=flow-token-mail', HTTP_HOST='127.0.0.1:8000')
+        self.assertEqual(len(mail.outbox), 2)
+        receipt, status = mail.outbox
+        self.assertIn('http://127.0.0.1:8000/mis_pedidos/', receipt.body)
+        self.assertIn('http://127.0.0.1:8000/mis_pedidos/', status.body)
+
+    def test_status_email_includes_sku_items_totals_and_estimated_delivery(self):
+        from datetime import date
+        from django.core import mail
+
+        second_book = Book.objects.create(
+            title='Segundo Libro',
+            author='Autor 2',
+            sku='MAIL-BOOK-002',
+            price=5000,
+            stock=5,
+        )
+        OrderItem.objects.create(order=self.order, book=second_book, quantity=2, price_at_purchase=5000)
+
+        self.order.status = 'paid'
+        self.order.save()
+
+        # Sin fecha estimada asignada aún -> muestra "Por confirmar"
+        with self.captureOnCommitCallbacks(execute=True):
+            self.order.tracking_status = 'preparando'
+            self.order.save()
+
+        self.assertEqual(len(mail.outbox), 1)
+        body = mail.outbox[0].body
+        html_body = mail.outbox[0].alternatives[0][0]
+        for content in (body, html_body):
+            self.assertIn('MAIL-BOOK-001', content)
+            self.assertIn('Libro Correo', content)
+            self.assertIn('MAIL-BOOK-002', content)
+            self.assertIn('Segundo Libro', content)
+            self.assertIn('$10.000', content)
+            self.assertIn('$5.000', content)
+            self.assertIn('$13.990', content)
+            self.assertIn('Por confirmar', content)
+
+        # Con fecha estimada asignada -> muestra la fecha formateada
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.order.estimated_delivery_date = date(2026, 12, 15)
+            self.order.tracking_status = 'en_camino'
+            self.order.save()
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('15/12/2026', mail.outbox[0].body)
+        self.assertIn('15/12/2026', mail.outbox[0].alternatives[0][0])
