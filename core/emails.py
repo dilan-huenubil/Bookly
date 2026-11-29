@@ -79,6 +79,14 @@ def order_email_context(order, base_url=None):
         else 'Por confirmar'
     )
 
+    tracking_label = order.get_tracking_status_display()
+    if order.tracking_status == 'entregado':
+        status_headline = 'Tu pedido fue entregado'
+        status_subject = f'Tu pedido {order.commerce_order} fue entregado'
+    else:
+        status_headline = f'Tu pedido está en estado {tracking_label}'
+        status_subject = f'Tu pedido {order.commerce_order} está en estado {tracking_label}'
+
     return {
         'order': order,
         'buyer_name': _buyer_name(order),
@@ -87,7 +95,9 @@ def order_email_context(order, base_url=None):
         'subtotal': format_clp(subtotal),
         'amount': format_clp(order.amount),
         'estimated_delivery_display': estimated_delivery_display,
-        'tracking_label': order.get_tracking_status_display(),
+        'tracking_label': tracking_label,
+        'status_headline': status_headline,
+        'status_subject': status_subject,
         'tracking_message': TRACKING_MESSAGES.get(order.tracking_status, ''),
         'steps': steps,
         'mis_pedidos_url': f"{resolved_base_url}/mis_pedidos/",
@@ -137,7 +147,7 @@ def send_order_status_email(order, base_url=None):
     """Envía el estado de seguimiento actual del pedido."""
     context = order_email_context(order, base_url=base_url)
     _send(
-        subject=f'Estado de tu pedido {order.commerce_order}: {context["tracking_label"]}',
+        subject=context['status_subject'],
         template_base='order_status_email',
         context=context,
         to_email=order.email,

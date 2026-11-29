@@ -1,6 +1,6 @@
 Hola {{ buyer_name }},
 
-El estado de tu pedido {{ order.commerce_order }} es: {{ tracking_label }}
+{{ status_headline }} ({{ order.commerce_order }})
 
 {{ tracking_message }}
 

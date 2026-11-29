@@ -93,5 +93,5 @@ class OrderAdminForm(forms.ModelForm):
         model = Order
         fields = ('status', 'tracking_status', 'estimated_delivery_date')
         widgets = {
-            'estimated_delivery_date': forms.DateInput(attrs={'type': 'date'}),
+            'estimated_delivery_date': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
         }

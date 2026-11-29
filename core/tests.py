@@ -742,3 +742,37 @@ class OrderEmailNotificationTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn('15/12/2026', mail.outbox[0].body)
         self.assertIn('15/12/2026', mail.outbox[0].alternatives[0][0])
+
+    def test_order_admin_form_preserves_estimated_delivery_date_in_date_input(self):
+        from datetime import date
+        from .forms import OrderAdminForm
+
+        empty_form = OrderAdminForm(instance=self.order)
+        self.assertNotIn('value="', str(empty_form['estimated_delivery_date']))
+
+        self.order.estimated_delivery_date = date(2026, 12, 15)
+        filled_form = OrderAdminForm(instance=self.order)
+        self.assertIn('value="2026-12-15"', str(filled_form['estimated_delivery_date']))
+
+    def test_status_email_titles_for_in_transit_and_delivered(self):
+        from django.core import mail
+
+        self.order.status = 'paid'
+        self.order.save()
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.order.tracking_status = 'en_camino'
+            self.order.save()
+
+        self.assertEqual(mail.outbox[0].subject, 'Tu pedido ORD-MAIL-001 está en estado En Camino')
+        self.assertIn('Tu pedido está en estado En Camino', mail.outbox[0].body)
+        self.assertIn('Tu pedido está en estado En Camino', mail.outbox[0].alternatives[0][0])
+
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.order.tracking_status = 'entregado'
+            self.order.save()
+
+        self.assertEqual(mail.outbox[0].subject, 'Tu pedido ORD-MAIL-001 fue entregado')
+        self.assertIn('Tu pedido fue entregado', mail.outbox[0].body)
+        self.assertIn('Tu pedido fue entregado', mail.outbox[0].alternatives[0][0])
