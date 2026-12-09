@@ -1,0 +1,19 @@
+Hola {{ buyer_name }},
+
+{{ status_headline }} ({{ order.commerce_order }})
+
+{{ tracking_message }}
+
+Progreso:
+{% for step in steps %}[{% if step.done %}x{% else %} {% endif %}] {{ step.label }}{% if step.current %}  <- estado actual{% endif %}
+{% endfor %}
+Fecha estimada de entrega: {{ estimated_delivery_display }}
+
+Detalle del pedido:
+{% for item in items %}- SKU {{ item.sku }} | {{ item.title }} | Cant: {{ item.quantity }} | Valor: ${{ item.unit_price }} | Subtotal: ${{ item.line_total }}
+{% endfor %}
+Total pedido: ${{ amount }} {{ order.currency }}
+Sigue tu pedido en: {{ mis_pedidos_url }}
+
+Saludos,
+El equipo de Bookly

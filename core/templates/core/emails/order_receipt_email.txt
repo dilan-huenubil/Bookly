@@ -1,0 +1,19 @@
+Hola {{ buyer_name }},
+
+¡Gracias por tu compra en Bookly! Esta es la boleta de tu pedido (la boleta en PDF va adjunta).
+
+Orden: {{ order.commerce_order }}
+Fecha: {{ order_date|date:"d/m/Y H:i" }}
+Comprador: {{ buyer_name }}
+{% if order.shipping_line1 %}Despacho: {{ order.shipping_line1 }}{% if order.shipping_line2 %}, {{ order.shipping_line2 }}{% endif %}, {{ order.shipping_comuna }}, {{ order.shipping_region }}
+{% endif %}
+Artículos:
+{% for item in items %}- [{{ item.sku }}] {{ item.title }} x{{ item.quantity }}: ${{ item.line_total }}
+{% endfor %}{% if order.coupon_code %}Cupón aplicado: {{ order.coupon_code|upper }}
+{% endif %}
+Total pagado: ${{ amount }} {{ order.currency }}
+
+Puedes revisar tus pedidos en: {{ mis_pedidos_url }}
+
+Saludos,
+El equipo de Bookly
